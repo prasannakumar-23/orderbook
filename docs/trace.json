@@ -1,0 +1,21 @@
+{"events":[
+{"op":"BUY #1  10 @ 99","status":"Ok","note":"Nothing on the other side, so the order rests on the bid side.","trades":[],"bids":[[99,10,1]],"asks":[]},
+{"op":"BUY #2  5 @ 99","status":"Ok","note":"Same price as #1. It joins the queue behind #1: first in, first filled.","trades":[],"bids":[[99,15,2]],"asks":[]},
+{"op":"BUY #3  8 @ 98","status":"Ok","note":"A lower price makes a new level. The book is sorted by price, best first.","trades":[],"bids":[[99,15,2],[98,8,1]],"asks":[]},
+{"op":"SELL #4  7 @ 101","status":"Ok","note":"Asks rest above the best bid, so the book is not crossed.","trades":[],"bids":[[99,15,2],[98,8,1]],"asks":[[101,7,1]]},
+{"op":"SELL #5  6 @ 102","status":"Ok","note":"A second ask level.","trades":[],"bids":[[99,15,2],[98,8,1]],"asks":[[101,7,1],[102,6,1]]},
+{"op":"SELL #6  4 @ 101","status":"Ok","note":"Joins #4 at 101, behind it in the queue.","trades":[],"bids":[[99,15,2],[98,8,1]],"asks":[[101,11,2],[102,6,1]]},
+{"op":"BUY #7  3 @ 101","status":"Ok","note":"Buy at 101 meets the best ask at 101. It fills 3 from #4, the oldest order there, at the resting order's price.","trades":[{"maker":4,"taker":7,"price":101,"qty":3}],"bids":[[99,15,2],[98,8,1]],"asks":[[101,8,2],[102,6,1]]},
+{"op":"BUY #8  12 @ 102","status":"Ok","note":"A larger buy walks the asks: the rest of #4 first, then #6, then it takes from #5 at 102. Price is better first, then oldest first.","trades":[{"maker":4,"taker":8,"price":101,"qty":4},{"maker":6,"taker":8,"price":101,"qty":4},{"maker":5,"taker":8,"price":102,"qty":4}],"bids":[[99,15,2],[98,8,1]],"asks":[[102,2,1]]},
+{"op":"SELL #9  12 @ 99","status":"Ok","note":"A sell at 99 crosses the bids. #1 is oldest at 99 so it fills first, then #2. Trades happen at 99, the resting price.","trades":[{"maker":1,"taker":9,"price":99,"qty":10},{"maker":2,"taker":9,"price":99,"qty":2}],"bids":[[99,3,1],[98,8,1]],"asks":[[102,2,1]]},
+{"op":"CANCEL #3","status":"Ok","note":"Cancel removes the order. Its level disappears when it was the only order there.","trades":[],"bids":[[99,3,1]],"asks":[[102,2,1]]},
+{"op":"BUY #10  9 @ 100","status":"Ok","note":"New bid at 100 becomes the best bid.","trades":[],"bids":[[100,9,1],[99,3,1]],"asks":[[102,2,1]]},
+{"op":"BUY #11  6 @ 100","status":"Ok","note":"Second order at 100, behind #10.","trades":[],"bids":[[100,15,2],[99,3,1]],"asks":[[102,2,1]]},
+{"op":"REDUCE #10 to 4","status":"Ok","note":"Lowering quantity keeps the order's place in the queue.","trades":[],"bids":[[100,10,2],[99,3,1]],"asks":[[102,2,1]]},
+{"op":"REPLACE #10 -> 4 @ 100","status":"Ok","note":"Replace is cancel plus a new add: it goes to the back of the queue and loses its place.","trades":[],"bids":[[100,10,2],[99,3,1]],"asks":[[102,2,1]]},
+{"op":"SELL #12  5 @ 100","status":"Ok","note":"A sell at 100: #11 is now ahead of #10, so #11 fills first.","trades":[{"maker":11,"taker":12,"price":100,"qty":5}],"bids":[[100,5,2],[99,3,1]],"asks":[[102,2,1]]},
+{"op":"BUY #11  1 @ 97","status":"DuplicateId","note":"Rejected: id 11 is still live.","trades":[],"bids":[[100,5,2],[99,3,1]],"asks":[[102,2,1]]},
+{"op":"SELL #13  1 @ 70000","status":"BadPrice","note":"Rejected: price is outside the 0..65535 tick range.","trades":[],"bids":[[100,5,2],[99,3,1]],"asks":[[102,2,1]]},
+{"op":"SELL #14  20 @ 98","status":"Ok","note":"A big sell sweeps every bid it can reach, then rests the leftover as an ask.","trades":[{"maker":11,"taker":14,"price":100,"qty":1},{"maker":10,"taker":14,"price":100,"qty":4},{"maker":2,"taker":14,"price":99,"qty":3}],"bids":[],"asks":[[98,12,1],[102,2,1]]},
+{"op":"CANCEL #99","status":"UnknownId","note":"Unknown ids are rejected, nothing changes.","trades":[],"bids":[],"asks":[[98,12,1],[102,2,1]]}
+]}

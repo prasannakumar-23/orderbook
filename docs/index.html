@@ -1,0 +1,126 @@
+<title>Limit Book Replay</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* Layout: step controls on top; the book ladder (asks above, bids below, spread between) beside a plain-language account of the current order and its fills. */
+:root{--bg:#f6f7f8;--panel:#fff;--fg:#14191f;--mute:#5d6874;--line:#dde2e7;--bid:#0b7a6b;--bidbg:#d3eee9;--ask:#b4412a;--askbg:#f6dcd5;--hot:#fbe8c2;--hotfg:#7a4a00;--accent:#1d4ed8;--bad:#b4412a;
+--sans:"IBM Plex Sans",system-ui,sans-serif;--mono:"IBM Plex Mono",ui-monospace,Menlo,monospace}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0e1216;--panel:#161c22;--fg:#e6eaee;--mute:#8d99a5;--line:#27313a;--bid:#3fd0b8;--bidbg:#103a35;--ask:#ff8a6d;--askbg:#47241b;--hot:#463710;--hotfg:#f2c744;--accent:#7aa2ff;--bad:#ff8a6d;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0e1216;--panel:#161c22;--fg:#e6eaee;--mute:#8d99a5;--line:#27313a;--bid:#3fd0b8;--bidbg:#103a35;--ask:#ff8a6d;--askbg:#47241b;--hot:#463710;--hotfg:#f2c744;--accent:#7aa2ff;--bad:#ff8a6d;color-scheme:dark}
+body{background:var(--bg);color:var(--fg);font-family:var(--sans);padding-block:20px 32px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));line-height:1.5}
+.wrap{max-width:980px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
+h1{font-size:1.4rem;margin:0;text-wrap:balance}
+.sub{color:var(--mute);margin:4px 0 0;max-width:62ch}
+.ctl{display:flex;flex-wrap:wrap;align-items:center;gap:10px;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 12px}
+button{font:inherit;font-weight:500;background:var(--panel);color:var(--fg);border:1px solid var(--line);border-radius:6px;padding:6px 14px;cursor:pointer}
+button:hover{border-color:var(--accent)}button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+button[disabled]{opacity:.4;cursor:default}
+input[type=range]{flex:1 1 160px;min-width:0;accent-color:var(--accent)}
+.count{font-family:var(--mono);font-size:.85rem;color:var(--mute);white-space:nowrap}
+.main{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:16px}
+@media (max-width:720px){.main{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:14px;min-width:0}
+.lab{font-size:.72rem;letter-spacing:.08em;text-transform:uppercase;color:var(--mute);margin:0 0 8px}
+.row{display:grid;grid-template-columns:4.2rem 1fr 3.4rem 2.6rem;align-items:center;gap:8px;padding:5px 6px;border-radius:5px;font-family:var(--mono);font-size:.88rem;font-variant-numeric:tabular-nums}
+.row.head{color:var(--mute);font-size:.72rem;padding-block:0 4px}
+.row .bar{height:14px;border-radius:3px;min-width:2px}
+.row.ask .bar{background:var(--askbg);outline:1px solid var(--ask)}.row.bid .bar{background:var(--bidbg);outline:1px solid var(--bid)}
+.row.ask .px{color:var(--ask)}.row.bid .px{color:var(--bid)}
+.row.hot{background:var(--hot)}.row.hot .q{color:var(--hotfg);font-weight:600}
+.row .q,.row .n{text-align:right}.row .n{color:var(--mute)}
+.spread{display:flex;justify-content:space-between;gap:8px;font-family:var(--mono);font-size:.8rem;color:var(--mute);border-block:1px dashed var(--line);padding:6px;margin-block:6px}
+.empty{color:var(--mute);font-family:var(--mono);font-size:.82rem;padding:5px 6px}
+.op{font-family:var(--mono);font-size:1.05rem;font-weight:600;margin:0 0 6px;overflow-wrap:anywhere}
+.pill{display:inline-block;font-family:var(--mono);font-size:.75rem;padding:2px 8px;border-radius:99px;border:1px solid var(--line);margin-left:8px;vertical-align:middle}
+.pill.rej{color:var(--bad);border-color:var(--bad)}
+.note{margin:0 0 12px;max-width:60ch}
+.fills{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:4px;font-family:var(--mono);font-size:.84rem}
+.fills li{border-left:3px solid var(--accent);padding:2px 8px;background:var(--bg)}
+.none{color:var(--mute);font-size:.88rem}
+.foot{color:var(--mute);font-size:.85rem;max-width:80ch}
+.foot p{margin:0 0 6px}
+</style>
+<div class="wrap">
+  <header>
+    <h1>Limit Book Replay</h1>
+    <p class="sub">A recorded run of a small limit order book. Step through 19 orders and watch each one rest, match, cancel or get rejected. Highlighted levels changed in that step.</p>
+  </header>
+  <div class="ctl">
+    <button id="prev" aria-label="Previous step">&larr; Back</button>
+    <button id="next" aria-label="Next step">Next &rarr;</button>
+    <button id="play" aria-pressed="false">Play</button>
+    <input id="seek" type="range" min="0" max="0" value="0" aria-label="Step">
+    <span class="count" id="count">step 0 / 0</span>
+  </div>
+  <div class="main">
+    <section class="card" aria-label="Order book">
+      <p class="lab">Order book, top 5 levels per side</p>
+      <div class="row head"><span>price</span><span></span><span class="q">qty</span><span class="n">orders</span></div>
+      <div id="asks"></div>
+      <div class="spread"><span id="bb">best bid &ndash;</span><span id="sp">spread &ndash;</span><span id="ba">best ask &ndash;</span></div>
+      <div id="bids"></div>
+    </section>
+    <section class="card" aria-label="Current order">
+      <p class="lab">This step</p>
+      <p class="op"><span id="op">&ndash;</span><span class="pill" id="st"></span></p>
+      <p class="note" id="note"></p>
+      <p class="lab">Fills</p>
+      <ul class="fills" id="fills"></ul>
+    </section>
+  </div>
+  <div class="foot">
+    <p><b>How to read it.</b> Asks are sellers, shown above the spread with the lowest price nearest the middle. Bids are buyers, highest price nearest the middle. Within one price, orders fill oldest first. A fill happens at the price of the order that was already resting.</p>
+    <p><b>What this is.</b> A recording of the C++ book running a fixed script, replayed in your browser. It is not a live server and has no connection to any market. The book supports limit orders only.</p>
+  </div>
+</div>
+<script>
+(function(){
+var ev=[],i=0,timer=null;
+var $=function(id){return document.getElementById(id)};
+function lv(side,arr,prev,cls){
+  var host=$(side),max=1,k,p={};
+  (prev||[]).forEach(function(l){p[l[0]]=l[1]});
+  arr.forEach(function(l){if(l[1]>max)max=l[1]});
+  host.textContent='';
+  if(!arr.length){var e=document.createElement('div');e.className='empty';e.textContent='no '+(side==='asks'?'sell':'buy')+' orders';host.appendChild(e);return}
+  var rows=arr.slice();if(side==='asks')rows.reverse();
+  rows.forEach(function(l){
+    var r=document.createElement('div');r.className='row '+cls+(p[l[0]]!==l[1]?' hot':'');
+    var a=document.createElement('span');a.className='px';a.textContent=l[0];
+    var b=document.createElement('span');var bar=document.createElement('div');bar.className='bar';bar.style.width=Math.max(2,l[1]/max*100)+'%';b.appendChild(bar);
+    var q=document.createElement('span');q.className='q';q.textContent=l[1];
+    var n=document.createElement('span');n.className='n';n.textContent=l[2];
+    r.append(a,b,q,n);host.appendChild(r);
+  });
+}
+function show(){
+  var e=ev[i],pv=i>0?ev[i-1]:{bids:[],asks:[]};
+  $('op').textContent=e.op;
+  var st=$('st');st.textContent=e.status;st.className='pill'+(e.status==='Ok'?'':' rej');
+  $('note').textContent=e.note;
+  var f=$('fills');f.textContent='';
+  if(!e.trades.length){var li=document.createElement('li');li.className='none';li.style.borderLeft='0';li.textContent='none';f.appendChild(li)}
+  e.trades.forEach(function(t){var li=document.createElement('li');li.textContent='#'+t.taker+' traded '+t.qty+' with #'+t.maker+' at '+t.price;f.appendChild(li)});
+  lv('asks',e.asks,pv.asks,'ask');lv('bids',e.bids,pv.bids,'bid');
+  var bb=e.bids.length?e.bids[0][0]:null,ba=e.asks.length?e.asks[0][0]:null;
+  $('bb').textContent='best bid '+(bb===null?'–':bb);$('ba').textContent='best ask '+(ba===null?'–':ba);
+  $('sp').textContent=(bb!==null&&ba!==null)?'spread '+(ba-bb):'spread –';
+  $('seek').value=i;$('count').textContent='step '+(i+1)+' / '+ev.length;
+  $('prev').disabled=i===0;$('next').disabled=i===ev.length-1;
+}
+function go(n){i=Math.max(0,Math.min(ev.length-1,n));show()}
+function stop(){if(timer){clearInterval(timer);timer=null}$('play').textContent='Play';$('play').setAttribute('aria-pressed','false')}
+$('prev').onclick=function(){stop();go(i-1)};
+$('next').onclick=function(){stop();go(i+1)};
+$('seek').oninput=function(){stop();go(+this.value)};
+$('play').onclick=function(){
+  if(timer){stop();return}
+  if(i===ev.length-1)go(0);
+  $('play').textContent='Pause';$('play').setAttribute('aria-pressed','true');
+  timer=setInterval(function(){if(i>=ev.length-1){stop();return}go(i+1)},1800);
+};
+fetch('trace.json').then(function(r){return r.json()}).then(function(d){
+  ev=d.events;$('seek').max=ev.length-1;show();
+}).catch(function(){$('note').textContent='Could not load the recorded run.'});
+})();
+</script>
